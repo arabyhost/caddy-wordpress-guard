@@ -1,0 +1,19 @@
+name: Tests
+on:
+  push:
+  pull_request:
+  schedule: [{cron: "37 5 * * 1"}]
+permissions: {contents: read}
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with: {go-version: stable}
+      - run: test -z "$(gofmt -l .)" && go vet ./... && go test -race ./...
+      - run: go install github.com/caddyserver/xcaddy/cmd/xcaddy@latest
+      - name: Build the newest Caddy with the module
+        run: xcaddy build --with "github.com/${{ github.repository }}=$PWD" --output ./caddy
+      - name: A real WordPress behind it
+        run: CADDY=$PWD/caddy bash test/run.sh
